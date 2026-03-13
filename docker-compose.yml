@@ -1,0 +1,83 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ips_alma_vida_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: ips_alma_vida
+      MYSQL_USER: ips_user
+      MYSQL_PASSWORD: ips_password
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/ips_alma_vida.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - ips_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: ips_alma_vida_phpmyadmin
+    restart: always
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: root123
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+    networks:
+      - ips_network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ips_alma_vida_backend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - DB_HOST=mysql
+      - DB_USER=ips_user
+      - DB_PASSWORD=ips_password
+      - DB_NAME=ips_alma_vida
+      - DB_PORT=3306
+    depends_on:
+      - mysql
+    networks:
+      - ips_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ips_alma_vida_frontend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+      - REACT_APP_API_URL=http://backend:3000/api
+    depends_on:
+      - backend
+    networks:
+      - ips_network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  ips_network:
+    driver: bridge
